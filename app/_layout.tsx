@@ -22,13 +22,22 @@ export default function RootLayout() {
   useEffect(() => {
     if (isLoading) return;
 
+    const inAuthGroup = segments[0] === "(auth)";
     const inAppGroup = segments[0] === "(tabs)";
 
-    // This is the simplified "guard" logic.
-    if (!user && inAppGroup) {
+    // This condition handles redirecting logged-in users away from the login/signup pages.
+    if (user && inAuthGroup) {
+      router.replace("/(tabs)");
+    }
+    // This condition acts as a "guard" to protect the main app from logged-out users.
+    else if (!user && inAppGroup) {
       router.replace("/(auth)/login");
     }
-    // The login/signup screens now handle the redirect INTO the app.
+
+    // --- THIS IS THE FIX ---
+    // The incorrect "else if" block that was here has been removed.
+    // By removing it, the navigator will no longer force a redirect when the user
+    // is on a valid, authenticated screen outside of the '(tabs)' group, like '/collection'.
   }, [user, segments, isLoading, router]);
 
   if (isLoading) {
@@ -41,8 +50,6 @@ export default function RootLayout() {
 
   return (
     <Stack>
-      {/* These screens point to the layouts within their respective group folders. */}
-      {/* By hiding the header here, we prevent a "double header" issue. */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
 

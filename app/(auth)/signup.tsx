@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Alert,
   Keyboard,
-  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -17,6 +16,7 @@ import { auth } from "../../firebaseConfig";
 import StyledTextInput from "../../components/StyledTextInput";
 import StyledButton from "../../components/StyledButton";
 import { Colors } from "../../constants/Colors";
+import { FontAwesome5 } from "@expo/vector-icons";
 
 const useBlurOnLeave = () => {
   useFocusEffect(
@@ -116,64 +116,63 @@ const SignUpScreen = () => {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.contentContainer}
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>
-              Start managing your documents today
+        <View style={styles.header}>
+          <FontAwesome5 name="file-alt" size={40} color={Colors.primary} />
+          <Text style={styles.title}>Create Account</Text>
+          <Text style={styles.subtitle}>
+            Start managing your documents today
+          </Text>
+        </View>
+        <View style={styles.form} accessibilityRole="form">
+          <StyledTextInput
+            label="Full Name"
+            placeholder="Enter your full name"
+            value={name}
+            onChangeText={setName}
+            error={errors.name}
+          />
+          <StyledTextInput
+            label="Email"
+            placeholder="Enter your email"
+            value={email}
+            onChangeText={(text) => setEmail(text.trim())}
+            error={errors.email}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <StyledTextInput
+            label="Password"
+            placeholder="Enter a secure password"
+            value={password}
+            onChangeText={setPassword}
+            error={errors.password}
+            isPassword={true}
+          />
+          <StyledTextInput
+            label="Confirm Password"
+            placeholder="Confirm your password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            error={errors.confirmPassword}
+            isPassword={true}
+          />
+        </View>
+        <View style={styles.footer}>
+          <StyledButton
+            title="Sign Up"
+            onPress={handleSignUp}
+            isLoading={isLoading}
+          />
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.signInText}>
+              Already have an account?{" "}
+              <Text style={styles.signInLink}>Sign In</Text>
             </Text>
-          </View>
-          <View style={styles.form}>
-            <StyledTextInput
-              label="Full Name"
-              placeholder="Enter your full name"
-              value={name}
-              onChangeText={setName}
-              error={errors.name}
-            />
-            <StyledTextInput
-              label="Email"
-              placeholder="Enter your email"
-              value={email}
-              onChangeText={(text) => setEmail(text.trim())}
-              error={errors.email}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            <StyledTextInput
-              label="Password"
-              placeholder="Enter a secure password"
-              value={password}
-              onChangeText={setPassword}
-              error={errors.password}
-              isPassword={true}
-            />
-            <StyledTextInput
-              label="Confirm Password"
-              placeholder="Confirm your password"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              error={errors.confirmPassword}
-              isPassword={true}
-            />
-          </View>
-          <View style={styles.footer}>
-            <StyledButton
-              title="Sign Up"
-              onPress={handleSignUp}
-              isLoading={isLoading}
-            />
-            <TouchableOpacity
-              style={styles.signInButton}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.signInText}>
-                Already have an account?{" "}
-                <Text style={styles.signInLink}>Sign In</Text>
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -185,10 +184,14 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     paddingHorizontal: 24,
-    paddingTop: 20,
   },
-  header: { alignItems: "center", marginBottom: 30, marginTop: 20 },
-  title: { fontSize: 32, fontWeight: "bold", color: Colors.text },
+  header: { alignItems: "center", marginBottom: 40 },
+  title: {
+    fontSize: 32,
+    fontWeight: "bold",
+    color: Colors.text,
+    marginTop: 16,
+  },
   subtitle: {
     fontSize: 16,
     color: Colors.textSecondary,
@@ -196,7 +199,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   form: { marginBottom: 20 },
-  footer: { alignItems: "center", paddingBottom: 20 },
+  footer: { alignItems: "center" },
   signInButton: { marginTop: 20 },
   signInText: { color: Colors.textSecondary, fontSize: 14 },
   signInLink: { color: Colors.primary, fontWeight: "bold" },

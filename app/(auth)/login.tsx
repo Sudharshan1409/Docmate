@@ -93,7 +93,7 @@ const LoginScreen = () => {
           <Text style={styles.subtitle}>Your Documents, Simplified</Text>
         </View>
 
-        <View style={styles.form}>
+        <View style={styles.form} accessibilityRole="form">
           <StyledTextInput
             label="Email"
             placeholder="Enter your email"
