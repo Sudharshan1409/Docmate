@@ -13,6 +13,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      currentUser?.reload();
       setUser(currentUser);
       setIsLoading(false);
     });
@@ -23,21 +24,25 @@ export default function RootLayout() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === "(auth)";
-    const inAppGroup = segments[0] === "(tabs)";
+    const isVerified = user?.emailVerified;
 
-    // This condition handles redirecting logged-in users away from the login/signup pages.
-    if (user && inAuthGroup) {
-      router.replace("/(tabs)");
+    if (user) {
+      if (isVerified) {
+        if (inAuthGroup) {
+          // --- FIX: Redirect to the root of the drawer group ---
+          router.replace("/");
+        }
+      } else {
+        const inVerifyScreen = segments.includes("verify");
+        if (!inVerifyScreen) {
+          router.replace("/verify");
+        }
+      }
+    } else {
+      if (!inAuthGroup) {
+        router.replace("/login");
+      }
     }
-    // This condition acts as a "guard" to protect the main app from logged-out users.
-    else if (!user && inAppGroup) {
-      router.replace("/(auth)/login");
-    }
-
-    // --- THIS IS THE FIX ---
-    // The incorrect "else if" block that was here has been removed.
-    // By removing it, the navigator will no longer force a redirect when the user
-    // is on a valid, authenticated screen outside of the '(tabs)' group, like '/collection'.
   }, [user, segments, isLoading, router]);
 
   if (isLoading) {
@@ -50,16 +55,8 @@ export default function RootLayout() {
 
   return (
     <Stack>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-
-      <Stack.Screen
-        name="collection"
-        options={{
-          headerShown: true,
-          title: "Collection",
-        }}
-      />
     </Stack>
   );
 }

@@ -70,8 +70,16 @@ const LoginScreen = () => {
     setIsLoading(true);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      router.replace("/(tabs)");
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        email,
+        password,
+      );
+      if (userCredential.user.emailVerified) {
+        router.replace("/(drawer)/home");
+      } else {
+        router.replace("/(auth)/verify");
+      }
     } catch (error: any) {
       Alert.alert(
         "Login Failed",
@@ -119,6 +127,7 @@ const LoginScreen = () => {
             onPress={handleLogin}
             isLoading={isLoading}
           />
+
           <TouchableOpacity
             style={styles.signUpButton}
             onPress={() => router.push("/signup")}

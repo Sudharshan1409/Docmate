@@ -7,54 +7,111 @@ import {
   uploadBytes,
 } from "firebase/storage";
 
-/**
- * Deletes a "folder" (prefix) and all its contents in Firebase Storage.
- * This is a recursive function.
- * @param fullPath The full path to the folder to delete.
- */
+interface ItemToTransfer {
+  fullPath: string;
+  type: "file" | "folder";
+}
+
 export async function deleteCollection(fullPath: string): Promise<void> {
   const folderRef = ref(storage, fullPath);
   const res = await listAll(folderRef);
-
-  // Delete all files in the current folder
   const deleteFilePromises = res.items.map((itemRef) => deleteObject(itemRef));
   await Promise.all(deleteFilePromises);
-
-  // Recursively delete all subfolders
   const deleteFolderPromises = res.prefixes.map((subfolderRef) =>
     deleteCollection(subfolderRef.fullPath),
   );
   await Promise.all(deleteFolderPromises);
 }
 
-/**
- * Renames a "folder" by copying all its contents to a new path and deleting the old one.
- * @param oldFullPath The full path of the folder to rename.
- * @param newName The new name for the folder.
- */
+export async function renameFile(
+  oldFullPath: string,
+  newName: string,
+): Promise<void> {
+  const oldFileRef = ref(storage, oldFullPath);
+  const parentPath = oldFileRef.parent?.fullPath || "";
+  const newFullPath = `${parentPath}/${newName}`;
+  const newFileRef = ref(storage, newFullPath);
+
+  const blob = await getBlob(oldFileRef);
+  await uploadBytes(newFileRef, blob);
+  await deleteObject(oldFileRef);
+}
+
+async function transferItem(
+  sourcePath: string,
+  destinationFolderPath: string,
+  isCopy: boolean,
+): Promise<{ [oldPath: string]: string }> {
+  const sourceRef = ref(storage, sourcePath);
+  const itemName = sourceRef.name;
+  const newDestinationPath = `${destinationFolderPath}/${itemName}`;
+  let pathChanges: { [oldPath: string]: string } = {};
+
+  try {
+    const blob = await getBlob(sourceRef);
+    const newFileRef = ref(storage, newDestinationPath);
+    await uploadBytes(newFileRef, blob);
+    pathChanges[sourcePath] = newDestinationPath;
+    if (!isCopy) {
+      await deleteObject(sourceRef);
+    }
+  } catch (error) {
+    const listResult = await listAll(sourceRef);
+    pathChanges[sourcePath] = newDestinationPath;
+    const transferPromises = listResult.items.map(async (item) => {
+      const subChanges = await transferItem(
+        item.fullPath,
+        newDestinationPath,
+        isCopy,
+      );
+      pathChanges = { ...pathChanges, ...subChanges };
+    });
+    const folderPromises = listResult.prefixes.map(async (folder) => {
+      const subChanges = await transferItem(
+        folder.fullPath,
+        newDestinationPath,
+        isCopy,
+      );
+      pathChanges = { ...pathChanges, ...subChanges };
+    });
+    await Promise.all([...transferPromises, ...folderPromises]);
+    if (!isCopy) {
+      await deleteCollection(sourcePath);
+    }
+  }
+  return pathChanges;
+}
+
+export async function moveItems(
+  itemsToMove: ItemToTransfer[],
+  destinationPath: string,
+): Promise<{ [oldPath: string]: string }> {
+  let allPathChanges: { [oldPath: string]: string } = {};
+  const movePromises = itemsToMove.map(async (item) => {
+    const changes = await transferItem(item.fullPath, destinationPath, false);
+    allPathChanges = { ...allPathChanges, ...changes };
+  });
+  await Promise.all(movePromises);
+  return allPathChanges;
+}
+
+export async function copyItems(
+  itemsToCopy: ItemToTransfer[],
+  destinationPath: string,
+): Promise<void> {
+  const copyPromises = itemsToCopy.map((item) =>
+    transferItem(item.fullPath, destinationPath, true),
+  );
+  await Promise.all(copyPromises);
+}
+
 export async function renameCollection(
   oldFullPath: string,
   newName: string,
 ): Promise<void> {
   const oldFolderRef = ref(storage, oldFullPath);
-
-  // Determine the new path
   const parentPath = oldFolderRef.parent?.fullPath || "";
-  const newFullPath = `${parentPath}/${newName}`;
-
-  const res = await listAll(oldFolderRef);
-
-  // Copy all files to the new location
-  const copyPromises = res.items.map(async (itemRef) => {
-    const blob = await getBlob(itemRef);
-    const newFileRef = ref(storage, `${newFullPath}/${itemRef.name}`);
-    await uploadBytes(newFileRef, blob);
-  });
-  await Promise.all(copyPromises);
-
-  // TODO: Handle sub-folders for a complete rename. This is a complex recursive operation.
-  // For now, this implementation handles files at the top level of the collection.
-
-  // After copying, delete the old folder and its contents
-  await deleteCollection(oldFullPath);
+  await moveItems([{ fullPath: oldFullPath, type: "folder" }], parentPath);
+  const destinationPath = `${parentPath}/${newName}`;
+  await transferItem(oldFullPath, destinationPath, false);
 }

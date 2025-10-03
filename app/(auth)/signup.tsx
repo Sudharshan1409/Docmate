@@ -11,7 +11,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useFocusEffect } from "expo-router";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  updateProfile,
+  sendEmailVerification,
+} from "firebase/auth";
 import { auth } from "../../firebaseConfig";
 import StyledTextInput from "../../components/StyledTextInput";
 import StyledButton from "../../components/StyledButton";
@@ -95,8 +99,11 @@ const SignUpScreen = () => {
         await updateProfile(userCredential.user, {
           displayName: name.trim(),
         });
+        // Send the verification email
+        await sendEmailVerification(userCredential.user);
+        // Redirect to the new verify screen instead of home
+        router.replace("/(auth)/verify");
       }
-      router.replace("/(tabs)");
     } catch (error: any) {
       if (error.code === "auth/email-already-in-use") {
         Alert.alert("Sign Up Failed", "This email address is already in use.");
