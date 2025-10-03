@@ -19,7 +19,11 @@ const VerifyEmailScreen = () => {
         await auth.currentUser.reload();
         if (auth.currentUser.emailVerified) {
           clearInterval(interval);
-          router.replace("/(drawer)/home");
+          // --- THIS IS THE FIX ---
+          // The old path "/(drawer)/home" was incorrect. The correct path to
+          // the main app screen is simply "/".
+          router.replace("/");
+          // -----------------------
         }
       }
     }, 3000);
@@ -37,21 +41,17 @@ const VerifyEmailScreen = () => {
         "A new verification email has been sent to your address.",
       );
     } catch (error: any) {
-      // --- THIS IS THE FIX ---
-      // Check for the specific "too many requests" error from Firebase
       if (error.code === "auth/too-many-requests") {
         Alert.alert(
           "Too Many Attempts",
           "You have requested a verification email too many times. Please wait a few moments before trying again.",
         );
       } else {
-        // Fallback for any other potential errors
         Alert.alert(
           "Error",
           "An unexpected error occurred. Could not send verification email.",
         );
       }
-      // -----------------------
     } finally {
       setIsSending(false);
     }

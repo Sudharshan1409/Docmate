@@ -27,10 +27,10 @@ import StyledTextInput from "../../components/StyledTextInput";
 import StyledButton from "../../components/StyledButton";
 import {
   deleteCollection,
-  renameCollection,
   renameFile,
   moveItems,
   copyItems,
+  renameCollection,
 } from "../../services/storageService";
 import ConfirmationModal from "../../components/ConfirmationModal";
 import FileDetailsModal from "../../components/FileDetailsModal";
@@ -262,18 +262,28 @@ const CollectionDetailScreen = () => {
     }
   };
 
+  // --- THIS IS THE CORRECTED FUNCTION ---
   const handleRenameFolder = async () => {
-    if (!selectedItem || !newFolderName.trim()) {
+    if (
+      !selectedItem ||
+      !newFolderName.trim() ||
+      selectedItem.type !== "folder"
+    ) {
       return;
     }
     setIsProcessing(true);
     setRenameModalVisible(false);
     try {
-      await renameCollection(selectedItem.fullPath, newFolderName.trim());
+      const pathChanges = await renameCollection(
+        selectedItem.fullPath,
+        newFolderName.trim(),
+      );
+      await updateUserDataPaths(pathChanges); // This step is crucial
       Alert.alert("Success", "Folder renamed successfully.");
       fetchItems();
       fetchUserData();
     } catch (error) {
+      console.error("Rename folder error:", error);
       Alert.alert("Error", "Could not rename the folder.");
     } finally {
       setIsProcessing(false);

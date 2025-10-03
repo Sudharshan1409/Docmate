@@ -105,13 +105,45 @@ export async function copyItems(
   await Promise.all(copyPromises);
 }
 
+// --- THIS IS THE CORRECTED FUNCTION ---
 export async function renameCollection(
   oldFullPath: string,
   newName: string,
-): Promise<void> {
+): Promise<{ [oldPath: string]: string }> {
   const oldFolderRef = ref(storage, oldFullPath);
   const parentPath = oldFolderRef.parent?.fullPath || "";
-  await moveItems([{ fullPath: oldFullPath, type: "folder" }], parentPath);
-  const destinationPath = `${parentPath}/${newName}`;
-  await transferItem(oldFullPath, destinationPath, false);
+  const newFullPath = `${parentPath}/${newName}`;
+
+  // List all items and subfolders within the old collection
+  const listResult = await listAll(oldFolderRef);
+  const allContents: ItemToTransfer[] = [
+    ...listResult.items.map((item) => ({
+      fullPath: item.fullPath,
+      type: "file" as const,
+    })),
+    ...listResult.prefixes.map((prefix) => ({
+      fullPath: prefix.fullPath,
+      type: "folder" as const,
+    })),
+  ];
+
+  let pathChanges: { [oldPath: string]: string } = {};
+
+  // If there are contents, move them to the new location. This will return
+  // the path changes for all nested files and folders.
+  if (allContents.length > 0) {
+    pathChanges = await moveItems(allContents, newFullPath);
+  } else {
+    // If the folder is empty, we must still create the new one with a placeholder file.
+    const newPlaceholderRef = ref(storage, `${newFullPath}/.placeholder`);
+    await uploadBytes(newPlaceholderRef, new Blob([]));
+  }
+
+  // After moving contents, delete the original, now-empty collection.
+  await deleteCollection(oldFullPath);
+
+  // Add the mapping for the top-level folder itself to the path changes.
+  pathChanges[oldFullPath] = newFullPath;
+
+  return pathChanges;
 }

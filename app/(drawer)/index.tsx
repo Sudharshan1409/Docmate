@@ -22,8 +22,16 @@ import {
   getUserData,
   clearRecents,
   toggleFavorite,
+  updateUserDataPaths,
+  deleteUserDataPaths,
 } from "../../services/userDataService";
+import {
+  renameCollection,
+  deleteCollection,
+} from "../../services/storageService";
 import Thumbnail from "../../components/Thumbnail";
+import ActionMenu from "../../components/ActionMenu";
+import ConfirmationModal from "../../components/ConfirmationModal";
 
 interface CollectionItem {
   name: string;
@@ -38,9 +46,16 @@ const HomeScreen = () => {
   const [recents, setRecents] = useState<any[]>([]);
   const [favorites, setFavorites] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [isCreateModalVisible, setCreateModalVisible] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState("");
   const router = useRouter();
+
+  const [isActionMenuVisible, setActionMenuVisible] = useState(false);
+  const [selectedCollection, setSelectedCollection] =
+    useState<CollectionItem | null>(null);
+  const [isRenameModalVisible, setRenameModalVisible] = useState(false);
+  const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
 
   const fetchAllData = useCallback(async () => {
     setIsLoading(true);
@@ -87,7 +102,6 @@ const HomeScreen = () => {
     }
   }, []);
 
-  // Correct useFocusEffect pattern
   useFocusEffect(
     useCallback(() => {
       fetchAllData();
@@ -138,6 +152,44 @@ const HomeScreen = () => {
       Alert.alert("Error", "Could not create the collection.");
     } finally {
       setNewCollectionName("");
+    }
+  };
+
+  const handleRenameCollection = async () => {
+    if (!selectedCollection || !newCollectionName.trim()) return;
+    setIsProcessing(true);
+    setRenameModalVisible(false);
+    try {
+      const pathChanges = await renameCollection(
+        selectedCollection.fullPath,
+        newCollectionName.trim(),
+      );
+      await updateUserDataPaths(pathChanges);
+      Alert.alert("Success", "Collection renamed successfully.");
+      await fetchAllData();
+    } catch (error) {
+      Alert.alert("Error", "Could not rename the collection.");
+    } finally {
+      setIsProcessing(false);
+      setNewCollectionName("");
+      setSelectedCollection(null);
+    }
+  };
+
+  const handleDeleteCollection = async () => {
+    if (!selectedCollection) return;
+    setIsProcessing(true);
+    setDeleteModalVisible(false);
+    try {
+      await deleteCollection(selectedCollection.fullPath);
+      await deleteUserDataPaths([selectedCollection.fullPath]);
+      Alert.alert("Success", "Collection deleted successfully.");
+      await fetchAllData();
+    } catch (error) {
+      Alert.alert("Error", "Could not delete the collection.");
+    } finally {
+      setIsProcessing(false);
+      setSelectedCollection(null);
     }
   };
 
@@ -208,28 +260,6 @@ const HomeScreen = () => {
     </View>
   );
 
-  const renderCollectionItem = ({
-    item,
-    key,
-  }: {
-    item: CollectionItem;
-    key: string;
-  }) => (
-    <TouchableOpacity
-      key={key}
-      style={styles.collectionItemContainer}
-      onPress={() => handleNavigate(item)}
-    >
-      <FontAwesome5 name="folder" solid size={24} color={Colors.primary} />
-      <View style={styles.collectionItemInfo}>
-        <Text style={styles.collectionItemName}>{item.name}</Text>
-        <Text style={styles.collectionItemSubtext}>
-          {item.itemCount} {item.itemCount === 1 ? "item" : "items"}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
@@ -286,9 +316,48 @@ const HomeScreen = () => {
           </View>
           {collections.length > 0 ? (
             <View style={{ paddingHorizontal: 20 }}>
-              {collections.map((item) =>
-                renderCollectionItem({ item, key: item.fullPath }),
-              )}
+              {/* --- THIS IS THE FIX --- */}
+              {/* We map over the collections directly here and apply the unique key prop */}
+              {/* to the outermost View of each item, resolving the warning. */}
+              {collections.map((item) => (
+                <View
+                  key={item.fullPath}
+                  style={styles.collectionItemContainer}
+                >
+                  <TouchableOpacity
+                    style={styles.collectionItemTouchable}
+                    onPress={() => handleNavigate(item)}
+                  >
+                    <FontAwesome5
+                      name="folder"
+                      solid
+                      size={24}
+                      color={Colors.primary}
+                    />
+                    <View style={styles.collectionItemInfo}>
+                      <Text style={styles.collectionItemName}>{item.name}</Text>
+                      <Text style={styles.collectionItemSubtext}>
+                        {item.itemCount}{" "}
+                        {item.itemCount === 1 ? "item" : "items"}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.collectionMenuButton}
+                    onPress={() => {
+                      setSelectedCollection(item);
+                      setActionMenuVisible(true);
+                    }}
+                  >
+                    <FontAwesome5
+                      name="ellipsis-v"
+                      size={16}
+                      color={Colors.textSecondary}
+                    />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {/* ----------------------- */}
             </View>
           ) : (
             <View style={styles.emptyContainer}>
@@ -305,6 +374,13 @@ const HomeScreen = () => {
           )}
         </View>
       </ScrollView>
+
+      {isProcessing && (
+        <View style={styles.processingOverlay}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.processingText}>Processing...</Text>
+        </View>
+      )}
 
       <TouchableOpacity
         style={styles.fab}
@@ -329,6 +405,57 @@ const HomeScreen = () => {
           style={{ marginTop: 10 }}
         />
       </StyledModal>
+
+      {selectedCollection && (
+        <ActionMenu
+          visible={isActionMenuVisible}
+          onClose={() => setActionMenuVisible(false)}
+          actions={[
+            {
+              title: "Rename",
+              icon: "edit",
+              onPress: () => {
+                setNewCollectionName(selectedCollection.name);
+                setRenameModalVisible(true);
+              },
+            },
+            {
+              title: "Delete",
+              icon: "trash",
+              isDestructive: true,
+              onPress: () => setDeleteModalVisible(true),
+            },
+          ]}
+        />
+      )}
+
+      <StyledModal
+        visible={isRenameModalVisible}
+        onClose={() => setRenameModalVisible(false)}
+        title="Rename Collection"
+      >
+        <StyledTextInput
+          label="New Collection Name"
+          value={newCollectionName}
+          onChangeText={setNewCollectionName}
+        />
+        <StyledButton
+          title="Rename"
+          onPress={handleRenameCollection}
+          isLoading={isProcessing}
+          style={{ marginTop: 10 }}
+        />
+      </StyledModal>
+
+      <ConfirmationModal
+        visible={isDeleteModalVisible}
+        onClose={() => setDeleteModalVisible(false)}
+        onConfirm={handleDeleteCollection}
+        title={`Delete "${selectedCollection?.name}"?`}
+        prompt="This will permanently delete this collection and all of its contents. This action cannot be undone."
+        confirmText="DELETE"
+        isLoading={isProcessing}
+      />
     </SafeAreaView>
   );
 };
@@ -414,6 +541,7 @@ const styles = StyleSheet.create({
   collectionItemContainer: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     backgroundColor: Colors.white,
     padding: 15,
     borderRadius: 12,
@@ -422,6 +550,11 @@ const styles = StyleSheet.create({
     shadowColor: "#000",
     shadowOpacity: 0.04,
     shadowRadius: 5,
+  },
+  collectionItemTouchable: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
   },
   collectionItemInfo: {
     marginLeft: 15,
@@ -435,6 +568,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     marginTop: 2,
+  },
+  collectionMenuButton: {
+    padding: 10,
   },
   emptyContainer: {
     justifyContent: "center",
@@ -464,6 +600,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     elevation: 6,
+  },
+  processingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255, 255, 255, 0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  processingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: Colors.text,
+    fontWeight: "500",
   },
 });
 

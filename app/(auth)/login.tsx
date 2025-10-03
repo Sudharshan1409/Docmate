@@ -62,6 +62,7 @@ const LoginScreen = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  // --- THIS IS THE UPDATED FUNCTION ---
   const handleLogin = async () => {
     if (!validate()) {
       return;
@@ -70,24 +71,20 @@ const LoginScreen = () => {
     setIsLoading(true);
 
     try {
-      const userCredential = await signInWithEmailAndPassword(
-        auth,
-        email,
-        password,
-      );
-      if (userCredential.user.emailVerified) {
-        router.replace("/(drawer)/home");
-      } else {
-        router.replace("/(auth)/verify");
-      }
+      // This function's only job is to sign the user in.
+      // The root layout (_layout.tsx) will automatically handle all redirects.
+      await signInWithEmailAndPassword(auth, email, password);
     } catch (error: any) {
       Alert.alert(
         "Login Failed",
         "The email or password you entered is incorrect. Please try again.",
       );
+      // Only set loading to false on an error. On success, this screen
+      // will unmount, so we don't need to update its state.
       setIsLoading(false);
     }
   };
+  // ------------------------------------
 
   return (
     <SafeAreaView style={styles.container}>
@@ -133,7 +130,7 @@ const LoginScreen = () => {
             onPress={() => router.push("/signup")}
           >
             <Text style={styles.signUpText}>
-              Don't have an account?{" "}
+              Don't have an an account?{" "}
               <Text style={styles.signUpLink}>Sign Up</Text>
             </Text>
           </TouchableOpacity>
